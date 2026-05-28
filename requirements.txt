@@ -1,0 +1,10 @@
+torch>=2.0
+torchvision>=0.15
+numpy>=1.24
+scikit-image>=0.21
+scipy>=1.10
+tensorboard>=2.13
+Pillow>=9.0
+astropy>=5.0
+Flask>=3.0
+requests>=2.28
