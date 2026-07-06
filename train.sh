@@ -44,7 +44,7 @@ if [ "$EXISTING_TRAIN" -ge 4 ] && [ "$EXISTING_TEST" -ge 30 ]; then
     echo -e "${GREEN}✓${NC} 数据已存在 (train: $EXISTING_TRAIN, test: $EXISTING_TEST)"
 else
     echo "正在从 SDSS DR17 SkyServer 下载真实天文图像..."
-    $PYTHON download_data.py --num_train 4 --num_test 34 --out_dir data
+    $PYTHON download_data.py --num_train 4 --num_test 34 --output_dir data
     echo -e "${GREEN}✓${NC} 数据下载完成"
 fi
 
