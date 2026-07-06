@@ -139,8 +139,9 @@ SKY_POSITIONS = [
 
 def main():
     parser = argparse.ArgumentParser(description="Download SDSS star field data")
-    parser.add_argument("--output_dir", type=str, default="data/starfields")
-    parser.add_argument("--num_pairs", type=int, default=100)
+    parser.add_argument("--output_dir", type=str, default="data")
+    parser.add_argument("--num_train", type=int, default=4)
+    parser.add_argument("--num_test", type=int, default=34)
     parser.add_argument("--size", type=int, default=640, help="image size in pixels")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--delay", type=float, default=0.5, help="seconds between requests")
@@ -149,10 +150,11 @@ def main():
     np.random.seed(args.seed)
     rng = np.random.RandomState(args.seed)
 
-    clean_dir = Path(args.output_dir) / "clean"
-    noisy_dir = Path(args.output_dir) / "noisy"
-    clean_dir.mkdir(parents=True, exist_ok=True)
-    noisy_dir.mkdir(parents=True, exist_ok=True)
+    num_pairs = args.num_train + args.num_test
+    train_clean = Path(args.output_dir) / "train" / "clean"
+    test_clean = Path(args.output_dir) / "test" / "clean"
+    train_clean.mkdir(parents=True, exist_ok=True)
+    test_clean.mkdir(parents=True, exist_ok=True)
 
     # Ensure we have enough positions
     positions = SKY_POSITIONS.copy()
@@ -165,58 +167,40 @@ def main():
     print(f"  {min(args.num_pairs, len(positions))} fields to download")
     print("=" * 60)
 
-    clean_paths = []
+    all_saved = []
     success = 0
-    for i, (ra, dec) in enumerate(positions[:args.num_pairs]):
-        out_path = clean_dir / f"sdss_r_{i:04d}.npy"
+    for i, (ra, dec) in enumerate(positions[:num_pairs]):
+        # Assign first num_train to train, rest to test
+        if i < args.num_train:
+            out_path = train_clean / f"sdss_r_{i:04d}.npy"
+        else:
+            out_path = test_clean / f"sdss_r_{i:04d}.npy"
 
         if out_path.exists():
-            clean_paths.append(out_path)
+            all_saved.append(out_path)
             success += 1
             continue
 
         data = download_sdss_cutout(ra, dec, size_px=args.size)
         if data is not None:
             np.save(out_path, data)
-            clean_paths.append(out_path)
+            all_saved.append(out_path)
             success += 1
             if success % 10 == 0:
-                print(f"  [{success:3d}/{args.num_pairs}] ({(ra, dec)})")
+                print(f"  [{success:3d}/{num_pairs}] ({(ra, dec)})")
         else:
             print(f"  [FAIL] ({ra},{dec}) — retrying with nearby position")
-            # Retry with slightly different coordinates
             data = download_sdss_cutout(ra + 0.05, dec + 0.03, size_px=args.size)
             if data is not None:
                 np.save(out_path, data)
-                clean_paths.append(out_path)
+                all_saved.append(out_path)
                 success += 1
 
         time.sleep(args.delay)
 
-    print(f"\n  Downloaded: {len(clean_paths)}/{args.num_pairs} clean star field images")
-
-    # ── Generate noisy counterparts ───────────────────────────────────
-    print("\n" + "=" * 60)
-    print("Generating noisy images with astronomical degradation model...")
-    print("=" * 60)
-
-    for i, clean_path in enumerate(clean_paths):
-        noisy_path = noisy_dir / clean_path.name
-        if noisy_path.exists():
-            continue
-
-        clean = np.load(clean_path)
-        noisy = simulate_observation(
-            clean,
-            baseline_noise_std=rng.uniform(0.03, 0.08),
-            poisson_scale=rng.uniform(50, 200),
-            readout_noise_std=0.005,
-            cosmic_ray_rate=rng.uniform(0.0005, 0.002),
-            seed=args.seed + i,
-        )
-        np.save(noisy_path, noisy.astype(np.float32))
-
-    print(f"  Generated {len(clean_paths)} clean/noisy pairs")
+    train_count = sum(1 for p in all_saved if p.parent.parent.name == "train")
+    test_count = len(all_saved) - train_count
+    print(f"\n  Downloaded: {len(all_saved)}/{num_pairs} (train: {train_count}, test: {test_count})")
 
     # ── Train/test split ──────────────────────────────────────────────
     print("\n" + "=" * 60)

@@ -30,7 +30,7 @@ fi
 
 # ── Step 2: 安装依赖 ─────────────────────────────────────────────────
 banner "Step 2/5: 安装依赖"
-$PIP install -q torch torchvision numpy scikit-image scipy tensorboard Pillow flask requests
+$PIP install -q -r requirements.txt
 echo -e "${GREEN}✓${NC} 依赖安装完成"
 
 # ── Step 3: 下载 SDSS 天文数据 ───────────────────────────────────────
